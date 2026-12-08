@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>Pickleball Minigame</title>
+<meta name="claude:search" content="Công cụ tổ chức giải pickleball minigame chạy trên điện thoại. Ghép cặp ngẫu nhiên người chơi, bốc thăm chia bảng, nhập tỉ số vòng bảng tự xếp hạng, tạo nhánh loại trực tiếp và vòng quay chọn quyền ưu tiên sân hoặc bóng. Tournament bracket and round-robin organizer.">
+<style>
+:root{--bg:#eef3f2;--card:#fff;--ink:#0f172a;--mut:#64748b;--pri:#0f766e;--pri2:#14b8a6;--acc:#f59e0b;--line:#e2e8f0;--win:#15803d;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent;font-size:15px}
+header{position:sticky;top:0;z-index:20;background:linear-gradient(135deg,#0f766e,#134e4a);color:#fff;padding-top:env(safe-area-inset-top);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.hbar{display:flex;align-items:center;gap:10px;padding:10px 14px 6px}
+.hbar .title{flex:1;font-weight:700;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:10px;padding:6px 12px;font-size:18px;cursor:pointer}
+nav{display:flex;gap:6px;overflow-x:auto;padding:4px 10px 10px;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:0 0 auto;border:0;border-radius:999px;padding:8px 14px;background:rgba(255,255,255,.12);color:#d1fae5;font-weight:600;font-size:14px;cursor:pointer}
+nav button.on{background:#fff;color:var(--pri)}
+main{max-width:960px;margin:0 auto;padding:12px 12px 60px}
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+h2{font-size:17px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+h3{font-size:15px;margin:0 0 8px}
+.hint{color:var(--mut);font-size:13px;margin:4px 0 10px;line-height:1.45}
+textarea,input[type=text],select{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;background:#fff;color:inherit}
+textarea:focus,input:focus,select:focus{outline:2px solid var(--pri2);border-color:transparent}
+.btn{border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;background:#e2e8f0;color:var(--ink);cursor:pointer}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--pri);color:#fff}
+.btn.accent{background:var(--acc);color:#1f2937}
+.btn.ghost{background:transparent;color:var(--mut)}
+.btn.danger{background:#fee2e2;color:#b91c1c}
+.btn.big{width:100%;padding:14px;font-size:16px;margin-top:10px}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.badge{background:#ccfbf1;color:var(--pri);border-radius:999px;padding:2px 10px;font-size:13px}
+.stepper{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.stepper button{border:0;background:#f1f5f9;width:40px;height:38px;font-size:20px;cursor:pointer}
+.stepper span{min-width:44px;text-align:center;font-weight:700;font-size:17px}
+.players{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.player{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 2px;background:#f8fafc}
+.player.fixed{background:#fef3c7;border-color:#fcd34d}
+.player button{border:0;background:transparent;cursor:pointer;font-size:15px;padding:4px 6px;border-radius:999px}
+.player .star{filter:grayscale(1);opacity:.45}
+.player.fixed .star{filter:none;opacity:1}
+.player .x{color:#94a3b8}
+.stat{font-size:13px;color:var(--mut)}
+.teams{display:grid;gap:6px}
+.team{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px}
+.team .no{width:26px;height:26px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700;flex:0 0 auto}
+.team input{border:0;padding:6px;flex:1;min-width:0}
+.team .x{border:0;background:transparent;color:#94a3b8;font-size:16px;cursor:pointer}
+.reveal{font-weight:600}
+.rolling{color:var(--acc)}
+.pop{animation:pop .35s ease}
+@keyframes pop{0%{transform:scale(.6);opacity:.2}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.gcard h3{background:var(--pri);color:#fff;margin:-14px -14px 10px;padding:10px 14px;border-radius:var(--r) var(--r) 0 0}
+.gcard ol{margin:0;padding-left:22px}
+.gcard li{padding:5px 0;border-bottom:1px dashed var(--line)}
+.gcard li:last-child{border:0}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 4px;text-align:center;border-bottom:1px solid var(--line)}
+th{color:var(--mut);font-weight:600;font-size:12px}
+td.tn{text-align:left;font-weight:600}
+tr.q td{background:#ecfdf5}
+tr.q td:first-child{box-shadow:inset 3px 0 0 var(--win)}
+.rd{font-size:12px;color:var(--mut);font-weight:700;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.match{display:grid;grid-template-columns:1fr 52px 10px 52px 1fr;align-items:center;gap:4px;padding:6px 0;border-bottom:1px solid #f1f5f9}
+.match .ta{text-align:right;font-size:14px}
+.match .tb{font-size:14px}
+.match.done .w{color:var(--win);font-weight:700}
+.sc{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 2px;text-align:center;font:inherit;font-weight:700}
+.seg{display:flex;background:#f1f5f9;border-radius:10px;padding:3px;margin:8px 0}
+.seg button{flex:1;border:0;background:transparent;padding:9px;border-radius:8px;font:inherit;font-weight:600;color:var(--mut);cursor:pointer}
+.seg button.on{background:#fff;color:var(--pri);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.check{display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer}
+.check input{width:18px;height:18px}
+.picklist{display:grid;gap:4px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}
+.picklist label{display:flex;gap:8px;align-items:center;padding:6px;border-radius:8px}
+.picklist label:has(input:checked){background:#ecfdf5}
+.picklist small{color:var(--mut);margin-left:auto}
+.bracket{display:flex;gap:16px;overflow-x:auto;padding:4px 2px 12px}
+.col{display:flex;flex-direction:column;min-width:200px;flex:0 0 auto}
+.col-title{font-weight:700;color:var(--pri);text-align:center;margin-bottom:8px;font-size:14px}
+.col-body{display:flex;flex-direction:column;justify-content:space-around;flex:1;gap:10px}
+.mc{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.mc.done{border-color:#86efac}
+.side{display:flex;align-items:center;gap:6px;padding:6px 8px}
+.side+.side{border-top:1px solid var(--line)}
+.side .nm{flex:1;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side .nm.tbd{color:#94a3b8;font-style:italic}
+.side.win{background:#f0fdf4}
+.side.win .nm{color:var(--win);font-weight:700}
+.side.lose .nm{color:#94a3b8;text-decoration:line-through}
+.side .sc{width:48px;flex:0 0 auto;padding:5px 2px}
+.side select{flex:1;padding:5px;font-size:13px}
+.third{max-width:240px;margin-top:8px}
+.champ{text-align:center;background:linear-gradient(135deg,#fef3c7,#fde68a);border-radius:var(--r);padding:14px;margin-bottom:12px;font-weight:700}
+.champ .big{font-size:20px;color:#92400e;margin-top:4px}
+.empty{text-align:center;color:var(--mut);padding:24px 10px}
+.wheel-wrap{position:relative;width:min(78vw,320px);aspect-ratio:1;margin:22px auto 10px}
+.pointer{position:absolute;left:50%;top:-12px;transform:translateX(-50%);border-left:15px solid transparent;border-right:15px solid transparent;border-top:28px solid #dc2626;z-index:3;filter:drop-shadow(0 2px 2px rgba(0,0,0,.3))}
+#wheel{width:100%;height:100%;border-radius:50%;background:conic-gradient(var(--pri) 0 180deg,var(--acc) 180deg 360deg);border:7px solid #fff;box-shadow:0 6px 22px rgba(0,0,0,.22);position:relative}
+#wheel .lbl{position:absolute;top:50%;width:40%;transform:translateY(-50%);color:#fff;font-weight:800;text-align:center;font-size:15px;line-height:1.25;word-break:break-word;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+#wheel .la{left:55%}
+#wheel .lb{left:5%}
+.hub{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.25);z-index:2;display:grid;place-items:center;font-size:20px}
+.result{text-align:center;font-size:18px;font-weight:700;min-height:56px;padding:8px}
+.result .who{color:var(--pri);font-size:22px;display:block}
+.sheet{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+.sheet .panel{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:8px}
+.hidden{display:none!important}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:60;max-width:90vw;text-align:center}
+#toast.show{opacity:1}
+.warn{background:#fff7ed;color:#9a3412;border-radius:10px;padding:8px 10px;font-size:13px;margin:8px 0}
+code{background:#f1f5f9;padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hbar">
+    <div class="title" id="appTitle">🏓 Pickleball Minigame</div>
+    <button id="btnMenu" aria-label="Menu">☰</button>
+  </div>
+  <nav id="tabs">
+    <button data-tab="teams">1. Ghép cặp</button>
+    <button data-tab="groups">2. Chia bảng</button>
+    <button data-tab="stage">3. Vòng bảng</button>
+    <button data-tab="ko">4. Loại trực tiếp</button>
+    <button data-tab="spin">5. Quay ưu tiên</button>
+  </nav>
+</header>
+
+<main>
+  <!-- TAB 1: players & pairing -->
+  <section id="tab-teams" class="tab">
+    <div class="card">
+      <h2>Danh sách người chơi <span class="badge" id="playerCount">0</span></h2>
+      <p class="hint">Nhập mỗi dòng một người rồi bấm <b>Thêm</b>. Bấm ⭐ để đánh dấu người <b>cố định</b>: mỗi người cố định sẽ được ghép với một người ngẫu nhiên trong số những người còn lại.</p>
+      <textarea id="playersInput" rows="5" placeholder="Nguyễn Văn An&#10;Trần Bình&#10;..."></textarea>
+      <div class="row">
+        <button class="btn primary" id="btnAddPlayers">➕ Thêm</button>
+        <button class="btn" id="btnFixAll">⭐ Bật/tắt tất cả</button>
+        <button class="btn ghost" id="btnClearPlayers">Xoá hết</button>
+      </div>
+      <div class="players" id="playerList"></div>
+      <div class="stat" id="playerStat"></div>
+      <button class="btn accent big" id="btnPair">🎲 Ghép cặp ngẫu nhiên</button>
+    </div>
+
+    <div class="card">
+      <h2>Danh sách đội <span class="badge" id="teamCount">0</span></h2>
+      <div id="teamWarn"></div>
+      <div class="teams" id="teamList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Hoặc nhập đội có sẵn</h2>
+      <p class="hint">Mỗi dòng một đội, ví dụ <code>An / Bình</code>. Dùng khi các cặp đã được ghép từ trước.</p>
+      <textarea id="teamsInput" rows="4"></textarea>
+      <div class="row"><button class="btn" id="btnUseTeams">Dùng danh sách đội này</button></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: group draw -->
+  <section id="tab-groups" class="tab hidden">
+    <div class="card">
+      <h2>Bốc thăm chia bảng</h2>
+      <div class="row">
+        <span>Số bảng:</span>
+        <div class="stepper" data-key="groupCount"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
+      </div>
+      <p class="hint" id="gcPreview"></p>
+      <button class="btn accent big" id="btnDrawGroups">🎲 Bốc thăm chia bảng</button>
+    </div>
+    <div class="grid" id="groupsView"></div>
+  </section>
+
+  <!-- TAB 3: group stage -->
+  <section id="tab-stage" class="tab hidden">
+    <div class="card">
+      <div class="row">
+        <span>Số đội đi tiếp mỗi bảng:</span>
+        <div class="stepper" data-key="advance"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
+      </div>
+      <p class="hint">Xếp hạng theo: <b>số trận thắng</b> → <b>đối đầu</b> giữa các đội bằng nhau → <b>hiệu số</b> → <b>tổng điểm ghi được</b>. Dòng tô xanh là đội đi tiếp.</p>
+    </div>
+    <div id="stageView"></div>
+  </section>
+
+  <!-- TAB 4: knockout -->
+  <section id="tab-ko" class="tab hidden">
+    <div class="card">
+      <h2>Vòng loại trực tiếp</h2>
+      <div class="seg" id="koModeSeg">
+        <button data-mode="auto">Sinh lịch từ vòng bảng</button>
+        <button data-mode="draw">Bốc thăm ngẫu nhiên</button>
+      </div>
+      <div id="koAuto">
+        <p class="hint">Lấy các đội đi tiếp của mỗi bảng (chỉnh số lượng ở tab Vòng bảng). Nhất bảng được xếp gặp đội xếp dưới của bảng khác, hạn chế tối đa 2 đội cùng bảng gặp nhau sớm. Nếu số đội không phải 2, 4, 8, 16… các đội hạt giống cao được miễn đấu vòng đầu.</p>
+        <div id="koAutoPreview"></div>
+        <button class="btn primary big" id="btnKoAuto">⚙️ Tạo nhánh đấu</button>
+      </div>
+      <div id="koDraw" class="hidden">
+        <div class="row">
+          <span>Số đội vào vòng trong:</span>
+          <div class="stepper" data-key="koN"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
+        </div>
+        <p class="hint" id="koPickHint"></p>
+        <div class="picklist" id="koPick"></div>
+        <button class="btn accent big" id="btnKoDraw">🎲 Bốc thăm cặp đấu</button>
+      </div>
+      <label class="check"><input type="checkbox" id="koThird"> Có trận tranh hạng 3</label>
+    </div>
+    <div id="champ"></div>
+    <div class="card"><div id="bracket"></div></div>
+  </section>
+
+  <!-- TAB 5: spin -->
+  <section id="tab-spin" class="tab hidden">
+    <div class="card">
+      <h2>Quay chọn quyền ưu tiên</h2>
+      <p class="hint">Chọn một trận đấu (hoặc nhập tên 2 đội) rồi bấm QUAY. Đội trúng được quyền <b>ưu tiên chọn sân hoặc bóng</b>, đội còn lại nhận phần còn lại.</p>
+      <select id="spinMatch"></select>
+      <div class="row2">
+        <input type="text" id="spinA" placeholder="Đội 1">
+        <input type="text" id="spinB" placeholder="Đội 2">
+      </div>
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <div id="wheel"><span class="lbl la" id="lblA">Đội 1</span><span class="lbl lb" id="lblB">Đội 2</span></div>
+        <div class="hub">🏓</div>
+      </div>
+      <div class="result" id="spinResult"></div>
+      <button class="btn accent big" id="btnSpin">🎡 QUAY</button>
+    </div>
+  </section>
+</main>
+
+<div class="sheet hidden" id="menu">
+  <div class="panel">
+    <h2>Cài đặt</h2>
+    <label>Tên giải đấu<input type="text" id="titleInput"></label>
+    <label class="check"><input type="checkbox" id="animToggle"> Hiệu ứng bốc thăm</label>
+    <button class="btn" id="btnCopy">📋 Sao chép kết quả (gửi Zalo/Messenger)</button>
+    <button class="btn" id="btnExport">💾 Lưu file dữ liệu (.json)</button>
+    <button class="btn" id="btnImport">📂 Mở file dữ liệu</button>
+    <input type="file" id="fileImport" accept=".json,application/json" class="hidden">
+    <button class="btn danger" id="btnReset">🗑️ Xoá toàn bộ, tạo giải mới</button>
+    <button class="btn ghost" id="btnCloseMenu">Đóng</button>
+  </div>
+</div>
+<div class="sheet hidden" id="dlg"><div class="panel"><p id="dlgMsg" style="font-size:16px;margin:4px 0 8px;line-height:1.45"></p><div class="row2"><button class="btn" id="dlgNo">Huỷ</button><button class="btn primary" id="dlgYes">Đồng ý</button></div></div></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const GL = i => String.fromCharCode(65 + i); // group letter
+function rand() {
+  if (window.crypto && crypto.getRandomValues) { const u = new Uint32Array(1); crypto.getRandomValues(u); return u[0] / 4294967296; }
+  return Math.random();
+}
+function shuffle(arr) { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+/** In-page yes/no dialog (the browser's native dialog is blocked in some embedded viewers). */
+function ask(msg) {
+  return new Promise(res => {
+    const d = $('#dlg'); $('#dlgMsg').textContent = msg; d.classList.remove('hidden');
+    const done = v => { d.classList.add('hidden'); $('#dlgYes').onclick = $('#dlgNo').onclick = d.onclick = null; res(v); };
+    $('#dlgYes').onclick = () => done(true); $('#dlgNo').onclick = () => done(false);
+    d.onclick = e => { if (e.target === d) done(false); };
+  });
+}
+function toast(msg, ms = 2200) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), ms); }
+
+/* ---------- state ---------- */
+const STORE = 'pickleball-minigame-v1';
+function fresh() {
+  return { title: 'Giải Pickleball Minigame', anim: true, tab: 'teams', players: [], teams: [], leftover: null,
+    groupCount: 2, groups: [], matches: [], advance: 2, koMode: 'auto', koN: 4, koPick: [], koThird: false, ko: null, nextId: 1 };
+}
+function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); return s ? Object.assign(fresh(), s) : null; } catch (e) { return null; } }
+function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
+let S = load() || fresh();
+let busy = false;
+let koEdit = false;
+const uid = () => 't' + (S.nextId++);
+const team = id => S.teams.find(t => t.id === id);
+const tname = id => (id && team(id)) ? team(id).name : '?';
+
+function resetFrom(level) {
+  if (level === 'teams') { S.teams = []; S.leftover = null; }
+  if (level === 'teams' || level === 'groups') { S.groups = []; S.matches = []; }
+  S.ko = null; S.koPick = [];
+}
+const hasResults = () => S.matches.some(isPlayed) || (S.ko && Object.keys(S.ko.scores).length > 0);
+
+/* ---------- tabs ---------- */
+function showTab(tab) {
+  S.tab = tab; save();
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $$('.tab').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + tab));
+  ({ teams: renderTeamsTab, groups: renderGroupsTab, stage: renderStage, ko: renderKoTab, spin: renderSpin })[tab]();
+  window.scrollTo(0, 0);
+}
+$('#tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b && !busy) showTab(b.dataset.tab); });
+
+/* ---------- steppers ---------- */
+const stepLimits = {
+  groupCount: () => [1, Math.max(1, Math.floor(S.teams.length / 2))],
+  advance: () => [1, Math.max(1, Math.min(...(S.groups.length ? S.groups.map(g => g.length) : [8])))],
+  koN: () => [2, Math.max(2, S.teams.length)],
+};
+function clampStep(key) { const [lo, hi] = stepLimits[key](); S[key] = Math.min(hi, Math.max(lo, S[key])); }
+function paintSteppers() { $$('.stepper').forEach(st => { clampStep(st.dataset.key); $('span', st).textContent = S[st.dataset.key]; }); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('.stepper button'); if (!b || busy) return;
+  const key = b.closest('.stepper').dataset.key;
+  S[key] += +b.dataset.d; clampStep(key); save(); paintSteppers();
+  if (key === 'groupCount') paintGroupPreview();
+  if (key === 'advance') { renderStage(); }
+  if (key === 'koN') { S.koPick = rankedTeams().slice(0, S.koN); renderKoPick(); }
+});
+
+/* ---------- TAB 1: players & pairing ---------- */
+function renderTeamsTab() {
+  const n = S.players.length, f = S.players.filter(p => p.fixed).length;
+  $('#playerCount').textContent = n;
+  $('#playerList').innerHTML = S.players.map((p, i) =>
+    `<span class="player ${p.fixed ? 'fixed' : ''}"><button class="star" data-i="${i}" title="Cố định">⭐</button>${esc(p.name)}<button class="x" data-i="${i}" title="Xoá">✕</button></span>`).join('');
+  let st = n ? `${n} người · ${f} cố định · ${n - f} ngẫu nhiên → ${Math.floor(n / 2)} cặp` : 'Chưa có người chơi.';
+  if (n % 2) st += ' · ⚠️ số người lẻ, sẽ dư 1 người';
+  if (f > n - f) st += ` · ⚠️ số người cố định nhiều hơn số người còn lại, ${f - (n - f)} người cố định sẽ ghép với nhau`;
+  $('#playerStat').textContent = st;
+  renderTeamList();
+}
+function renderTeamList() {
+  $('#teamCount').textContent = S.teams.length;
+  $('#teamWarn').innerHTML = S.leftover ? `<div class="warn">Người chưa có cặp: <b>${esc(S.leftover)}</b></div>` : '';
+  $('#teamList').innerHTML = S.teams.length ? S.teams.map((t, i) =>
+    `<div class="team"><span class="no">${i + 1}</span><input type="text" value="${esc(t.name)}" data-id="${t.id}"><button class="x" data-id="${t.id}" title="Xoá đội">✕</button></div>`).join('')
+    : '<div class="empty">Chưa có đội. Hãy ghép cặp hoặc nhập đội có sẵn.</div>';
+}
+$('#btnAddPlayers').onclick = () => {
+  const names = $('#playersInput').value.split(/\n|,|;/).map(s => s.trim()).filter(Boolean);
+  if (!names.length) return toast('Hãy nhập tên người chơi');
+  const exist = new Set(S.players.map(p => p.name.toLowerCase()));
+  let dup = 0;
+  names.forEach(nm => { if (exist.has(nm.toLowerCase())) { dup++; return; } exist.add(nm.toLowerCase()); S.players.push({ name: nm, fixed: false }); });
+  $('#playersInput').value = ''; save(); renderTeamsTab();
+  if (dup) toast(`Bỏ qua ${dup} tên bị trùng`);
+};
+$('#btnFixAll').onclick = () => { const all = S.players.every(p => p.fixed); S.players.forEach(p => p.fixed = !all); save(); renderTeamsTab(); };
+$('#btnClearPlayers').onclick = async () => { if (S.players.length && await ask('Xoá toàn bộ danh sách người chơi?')) { S.players = []; save(); renderTeamsTab(); } };
+$('#playerList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || busy) return;
+  const i = +b.dataset.i;
+  if (b.classList.contains('star')) S.players[i].fixed = !S.players[i].fixed; else S.players.splice(i, 1);
+  save(); renderTeamsTab();
+});
+$('#teamList').addEventListener('change', e => {
+  const inp = e.target.closest('input'); if (!inp) return;
+  const t = team(inp.dataset.id); if (t) { t.name = inp.value.trim() || t.name; save(); }
+});
+$('#teamList').addEventListener('click', async e => {
+  const b = e.target.closest('button.x'); if (!b || busy) return;
+  if (S.groups.length && !(await ask('Xoá đội sẽ huỷ kết quả chia bảng và thi đấu. Tiếp tục?'))) return;
+  if (S.groups.length) resetFrom('groups');
+  S.teams = S.teams.filter(t => t.id !== b.dataset.id); save(); renderTeamList();
+});
+async function confirmOverwrite() {
+  if (!S.teams.length) return true;
+  return ask(hasResults() || S.groups.length
+    ? 'Thao tác này sẽ xoá các đội, bảng đấu và toàn bộ kết quả hiện tại. Tiếp tục?'
+    : 'Thay thế danh sách đội hiện tại?');
+}
+$('#btnUseTeams').onclick = async () => {
+  const names = $('#teamsInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (names.length < 2) return toast('Cần ít nhất 2 đội');
+  if (!(await confirmOverwrite())) return;
+  resetFrom('teams');
+  S.teams = names.map(n => ({ id: uid(), name: n }));
+  save(); renderTeamList(); toast(`Đã tạo ${names.length} đội`);
+};
+
+/** Pair players: each fixed player gets a random non-fixed partner; leftovers are paired randomly among themselves. */
+function makePairs(players) {
+  const fixed = players.filter(p => p.fixed);
+  const free = shuffle(players.filter(p => !p.fixed));
+  const pairs = [];
+  const fixedLeft = [];
+  fixed.forEach(f => { if (free.length) pairs.push([f.name, free.shift().name]); else fixedLeft.push(f); });
+  const rest = shuffle([...fixedLeft, ...free]);
+  while (rest.length >= 2) pairs.push([rest.shift().name, rest.shift().name]);
+  return { pairs, leftover: rest.length ? rest[0].name : null };
+}
+async function rollText(el, pool, final, steps = 9, dt = 55) {
+  if (!S.anim || pool.length < 2) { el.textContent = final; return; }
+  el.classList.add('rolling');
+  for (let i = 0; i < steps; i++) { el.textContent = pool[Math.floor(rand() * pool.length)]; await sleep(dt); }
+  el.textContent = final; el.classList.remove('rolling'); el.classList.add('pop');
+}
+$('#btnPair').onclick = async () => {
+  if (busy) return;
+  if (S.players.length < 2) return toast('Cần ít nhất 2 người chơi');
+  if (!(await confirmOverwrite())) return;
+  const { pairs, leftover } = makePairs(S.players);
+  resetFrom('teams');
+  S.teams = pairs.map(([a, b]) => ({ id: uid(), name: `${a} / ${b}` }));
+  S.leftover = leftover; save();
+  // animated reveal
+  busy = true;
+  const pool = S.players.filter(p => !p.fixed).map(p => p.name);
+  const box = $('#teamList');
+  $('#teamCount').textContent = pairs.length;
+  $('#teamWarn').innerHTML = '';
+  box.innerHTML = pairs.map((p, i) => `<div class="team"><span class="no">${i + 1}</span><span class="reveal"><span>${esc(p[0])}</span> / <span class="p2">?</span></span></div>`).join('');
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const spans = $$('.p2', box);
+  for (let i = 0; i < pairs.length; i++) await rollText(spans[i], pool.length ? pool : S.players.map(p => p.name), pairs[i][1]);
+  if (S.anim) await sleep(400);
+  busy = false;
+  renderTeamList();
+  toast(`Đã ghép ${pairs.length} cặp${leftover ? ' · dư 1 người' : ''}`);
+};
+
+/* ---------- TAB 2: group draw ---------- */
+function groupSizes(n, g) { return Array.from({ length: g }, (_, i) => Math.floor(n / g) + (i < n % g ? 1 : 0)); }
+function paintGroupPreview() {
+  const n = S.teams.length;
+  $('#gcPreview').textContent = n < 2 ? 'Cần ít nhất 2 đội (tạo ở tab Ghép cặp).'
+    : `${n} đội → ${S.groupCount} bảng: ` + groupSizes(n, S.groupCount).map((s, i) => `bảng ${GL(i)} ${s} đội`).join(', ');
+}
+function renderGroupsTab() {
+  paintSteppers(); paintGroupPreview();
+  $('#groupsView').innerHTML = S.groups.length ? S.groups.map((g, gi) =>
+    `<div class="card gcard"><h3>Bảng ${GL(gi)}</h3><ol>${g.map(id => `<li>${esc(tname(id))}</li>`).join('')}</ol></div>`).join('')
+    : '<div class="card empty">Chưa bốc thăm chia bảng.</div>';
+}
+/** Round-robin schedule (circle method), returns [[a,b],...] per round. */
+function roundRobin(ids) {
+  const arr = [...ids]; if (arr.length % 2) arr.push(null);
+  const n = arr.length, rounds = [];
+  for (let r = 0; r < n - 1; r++) {
+    const rd = [];
+    for (let i = 0; i < n / 2; i++) { const a = arr[i], b = arr[n - 1 - i]; if (a && b) rd.push(r % 2 ? [b, a] : [a, b]); }
+    rounds.push(rd);
+    arr.splice(1, 0, arr.pop());
+  }
+  return rounds;
+}
+function buildMatches() {
+  S.matches = [];
+  S.groups.forEach((g, gi) => roundRobin(g).forEach((rd, r) => rd.forEach(([a, b]) =>
+    S.matches.push({ id: 'm' + S.matches.length, g: gi, r, a, b, sa: '', sb: '' }))));
+}
+$('#btnDrawGroups').onclick = async () => {
+  if (busy) return;
+  if (S.teams.length < 2) return toast('Cần ít nhất 2 đội');
+  if (S.groups.length && !(await ask('Bốc thăm lại sẽ xoá kết quả vòng bảng và loại trực tiếp. Tiếp tục?'))) return;
+  resetFrom('groups');
+  const G = S.groupCount, order = shuffle(S.teams.map(t => t.id));
+  S.groups = Array.from({ length: G }, () => []);
+  order.forEach((id, i) => S.groups[i % G].push(id));
+  buildMatches(); clampStep('advance'); save();
+  busy = true;
+  const view = $('#groupsView');
+  view.innerHTML = S.groups.map((g, gi) => `<div class="card gcard"><h3>Bảng ${GL(gi)}</h3><ol id="gl${gi}"></ol></div>`).join('');
+  const pool = S.teams.map(t => t.name);
+  for (let i = 0; i < order.length; i++) {
+    const li = document.createElement('li'); $('#gl' + (i % G)).appendChild(li);
+    await rollText(li, pool, tname(order[i]), 7, 50);
+  }
+  busy = false;
+  toast('Đã chia bảng xong! Lịch thi đấu ở tab Vòng bảng.');
+};
+
+/* ---------- TAB 3: group stage ---------- */
+const isPlayed = m => m.sa !== '' && m.sb !== '' && m.sa != null && m.sb != null && !isNaN(+m.sa) && !isNaN(+m.sb);
+function standings(gi) {
+  const ids = S.groups[gi], rec = {};
+  ids.forEach(id => rec[id] = { id, p: 0, w: 0, l: 0, pf: 0, pa: 0 });
+  const played = S.matches.filter(m => m.g === gi && isPlayed(m));
+  played.forEach(m => {
+    const a = rec[m.a], b = rec[m.b], sa = +m.sa, sb = +m.sb;
+    a.p++; b.p++; a.pf += sa; a.pa += sb; b.pf += sb; b.pa += sa;
+    if (sa > sb) { a.w++; b.l++; } else if (sb > sa) { b.w++; a.l++; }
+  });
+  const list = Object.values(rec); list.forEach(r => r.diff = r.pf - r.pa);
+  list.sort((x, y) => y.w - x.w);
+  const out = [];
+  for (let i = 0; i < list.length;) {
+    let j = i; while (j < list.length && list[j].w === list[i].w) j++;
+    const tied = list.slice(i, j);
+    if (tied.length > 1) {
+      const set = new Set(tied.map(t => t.id)), h = {};
+      tied.forEach(t => h[t.id] = 0);
+      played.forEach(m => { if (set.has(m.a) && set.has(m.b)) { if (+m.sa > +m.sb) h[m.a]++; else if (+m.sb > +m.sa) h[m.b]++; } });
+      tied.sort((x, y) => h[y.id] - h[x.id] || y.diff - x.diff || y.pf - x.pf);
+    }
+    out.push(...tied); i = j;
+  }
+  return out;
+}
+function standingsHtml(gi) {
+  const st = standings(gi);
+  return `<table><thead><tr><th>#</th><th style="text-align:left">Đội</th><th>Tr</th><th>T</th><th>B</th><th>HS</th><th>Điểm</th></tr></thead><tbody>` +
+    st.map((r, i) => `<tr class="${i < S.advance ? 'q' : ''}"><td>${i + 1}</td><td class="tn">${esc(tname(r.id))}</td><td>${r.p}</td><td><b>${r.w}</b></td><td>${r.l}</td><td>${r.diff > 0 ? '+' : ''}${r.diff}</td><td>${r.pf}</td></tr>`).join('') +
+    '</tbody></table>';
+}
+function renderStage() {
+  paintSteppers();
+  const box = $('#stageView');
+  if (!S.groups.length) { box.innerHTML = '<div class="card empty">Chưa có bảng đấu. Hãy bốc thăm ở tab Chia bảng.</div>'; return; }
+  box.innerHTML = S.groups.map((g, gi) => {
+    const ms = S.matches.filter(m => m.g === gi);
+    const rounds = [...new Set(ms.map(m => m.r))];
+    return `<div class="card"><h2>Bảng ${GL(gi)} <span class="badge" id="prog${gi}"></span></h2><div id="st${gi}"></div>` +
+      rounds.map(r => `<div class="rd">Lượt ${r + 1}</div>` + ms.filter(m => m.r === r).map(m =>
+        `<div class="match" id="row-${m.id}"><span class="ta">${esc(tname(m.a))}</span>` +
+        `<input class="sc" type="number" inputmode="numeric" min="0" data-m="${m.id}" data-s="a" value="${esc(m.sa)}"><span>-</span>` +
+        `<input class="sc" type="number" inputmode="numeric" min="0" data-m="${m.id}" data-s="b" value="${esc(m.sb)}">` +
+        `<span class="tb">${esc(tname(m.b))}</span></div>`).join('')).join('') + '</div>';
+  }).join('');
+  S.groups.forEach((_, gi) => refreshGroup(gi));
+  S.matches.forEach(paintMatchRow);
+}
+function paintMatchRow(m) {
+  const row = $('#row-' + m.id); if (!row) return;
+  const done = isPlayed(m);
+  row.classList.toggle('done', done);
+  $('.ta', row).classList.toggle('w', done && +m.sa > +m.sb);
+  $('.tb', row).classList.toggle('w', done && +m.sb > +m.sa);
+}
+function refreshGroup(gi) {
+  $('#st' + gi).innerHTML = standingsHtml(gi);
+  const ms = S.matches.filter(m => m.g === gi);
+  $('#prog' + gi).textContent = `${ms.filter(isPlayed).length}/${ms.length} trận`;
+}
+$('#stageView').addEventListener('input', e => {
+  const inp = e.target.closest('.sc'); if (!inp) return;
+  const m = S.matches.find(x => x.id === inp.dataset.m); if (!m) return;
+  m['s' + inp.dataset.s] = inp.value; save();
+  paintMatchRow(m); refreshGroup(m.g);
+});
+
+/* ---------- TAB 4: knockout ---------- */
+const nextPow2 = n => { let p = 1; while (p < n) p *= 2; return p; };
+/** Standard bracket seed order, e.g. 8 -> [1,8,4,5,2,7,3,6]. */
+function seedOrder(size) {
+  let o = [1];
+  while (o.length < size) { const n = o.length * 2; o = o.flatMap(x => [x, n + 1 - x]); }
+  return o;
+}
+/** Place seeded teams (array, index 0 = seed 1) into bracket slots; missing seeds become byes (null). */
+function placeSeeds(seeds) {
+  const size = nextPow2(Math.max(2, seeds.length));
+  return seedOrder(size).map(s => seeds[s - 1] || null);
+}
+/** 0-based round in which bracket positions i and j would meet. */
+const meetRound = (i, j) => Math.floor(Math.log2(i ^ j));
+/** Reorder within each rank tier so same-group teams meet as late as possible. */
+function optimizeSlots(slots, groupOf, tierOf) {
+  const R = Math.log2(slots.length);
+  const cost = () => {
+    let c = 0;
+    for (let i = 0; i < slots.length; i++) for (let j = i + 1; j < slots.length; j++) {
+      const a = slots[i], b = slots[j];
+      if (a && b && groupOf[a] === groupOf[b]) c += Math.pow(10, R - 1 - meetRound(i, j));
+    }
+    return c;
+  };
+  let best = cost(), improved = true, guard = 0;
+  while (improved && guard++ < 50) {
+    improved = false;
+    for (let i = 0; i < slots.length; i++) for (let j = i + 1; j < slots.length; j++) {
+      const a = slots[i], b = slots[j];
+      if (!a || !b || tierOf[a] !== tierOf[b] || tierOf[a] === 0) continue;
+      [slots[i], slots[j]] = [b, a];
+      const c = cost();
+      if (c < best) { best = c; improved = true; } else [slots[i], slots[j]] = [a, b];
+    }
+  }
+  return slots;
+}
+function qualifiers() {
+  const tiers = [];
+  for (let r = 0; r < S.advance; r++) tiers.push(S.groups.map((_, gi) => { const st = standings(gi)[r]; return st ? { id: st.id, g: gi, r } : null; }).filter(Boolean));
+  return tiers;
+}
+/** All teams ordered by group rank, then wins, diff, points. */
+function rankedTeams() {
+  if (!S.groups.length) return S.teams.map(t => t.id);
+  const rows = [];
+  S.groups.forEach((_, gi) => standings(gi).forEach((r, pos) => rows.push({ ...r, pos })));
+  rows.sort((x, y) => x.pos - y.pos || y.w - x.w || y.diff - x.diff || y.pf - x.pf);
+  return rows.map(r => r.id);
+}
+function newKO(slots) { S.ko = { size: slots.length, slots, scores: {} }; koEdit = false; }
+function computeKO() {
+  const ko = S.ko, R = Math.log2(ko.size), rounds = [];
+  let cur = [];
+  for (let m = 0; m < ko.size / 2; m++) cur.push({ a: ko.slots[2 * m], b: ko.slots[2 * m + 1] });
+  const decide = (mt, key) => {
+    const sc = ko.scores[key] || { a: '', b: '' };
+    Object.assign(mt, { key, sa: sc.a, sb: sc.b, winner: null, loser: null });
+    if (mt.r === 0 && (!!mt.a !== !!mt.b)) { mt.winner = mt.a || mt.b; mt.bye = true; return; }
+    if (mt.a && mt.b && sc.a !== '' && sc.b !== '' && +sc.a !== +sc.b) {
+      const aw = +sc.a > +sc.b; mt.winner = aw ? mt.a : mt.b; mt.loser = aw ? mt.b : mt.a;
+    }
+  };
+  for (let r = 0; r < R; r++) {
+    cur.forEach((mt, m) => { mt.r = r; mt.m = m; decide(mt, `${r}-${m}`); });
+    rounds.push(cur);
+    if (r < R - 1) { const nx = []; for (let m = 0; m < cur.length / 2; m++) nx.push({ a: cur[2 * m].winner, b: cur[2 * m + 1].winner }); cur = nx; }
+  }
+  let third = null;
+  if (S.koThird && R >= 2) {
+    const sf = rounds[R - 2];
+    third = { a: sf[0].loser, b: sf[1].loser, r: 't', m: 0 }; decide(third, 't-0');
+  }
+  const final = rounds[R - 1][0];
+  return { rounds, third, champion: final.winner, runnerUp: final.loser, thirdPlace: third && third.winner };
+}
+function roundName(n) { return n === 1 ? 'Chung kết' : n === 2 ? 'Bán kết' : n === 4 ? 'Tứ kết' : `Vòng 1/${n}`; }
+
+function renderKoTab() {
+  paintSteppers();
+  $$('#koModeSeg button').forEach(b => b.classList.toggle('on', b.dataset.mode === S.koMode));
+  $('#koAuto').classList.toggle('hidden', S.koMode !== 'auto');
+  $('#koDraw').classList.toggle('hidden', S.koMode !== 'draw');
+  $('#koThird').checked = S.koThird;
+  if (S.koMode === 'auto') renderKoAutoPreview(); else renderKoPick();
+  renderBracket();
+}
+function renderKoAutoPreview() {
+  const box = $('#koAutoPreview');
+  if (!S.groups.length) { box.innerHTML = '<div class="warn">Chưa có vòng bảng. Hãy dùng chế độ “Bốc thăm ngẫu nhiên” hoặc chia bảng trước.</div>'; return; }
+  const left = S.matches.filter(m => !isPlayed(m)).length;
+  const tiers = qualifiers();
+  box.innerHTML = (left ? `<div class="warn">Còn ${left} trận vòng bảng chưa nhập kết quả – thứ hạng hiện tại là tạm thời.</div>` : '') +
+    `<p class="hint">Đội đi tiếp (${tiers.flat().length}): ` + tiers.flat().map(q => `<b>${GL(q.g)}${q.r + 1}</b> ${esc(tname(q.id))}`).join(' · ') + '</p>';
+}
+function renderKoPick() {
+  if (!S.koPick.length) S.koPick = rankedTeams().slice(0, S.koN);
+  const ranked = rankedTeams(), pos = {};
+  if (S.groups.length) S.groups.forEach((_, gi) => standings(gi).forEach((r, i) => pos[r.id] = `${GL(gi)}${i + 1}`));
+  $('#koPick').innerHTML = ranked.map(id => `<label><input type="checkbox" value="${id}" ${S.koPick.includes(id) ? 'checked' : ''}>${esc(tname(id))}<small>${pos[id] || ''}</small></label>`).join('');
+  paintKoPickHint();
+}
+function paintKoPickHint() {
+  const c = S.koPick.length;
+  $('#koPickHint').innerHTML = `Chọn đúng <b>${S.koN}</b> đội tham gia bốc thăm (đã chọn <b>${c}</b>).` +
+    (S.koN !== nextPow2(S.koN) ? ` Nhánh ${nextPow2(S.koN)} suất: ${nextPow2(S.koN) - S.koN} đội sẽ được miễn đấu vòng đầu (bốc thăm ngẫu nhiên).` : '');
+}
+$('#koPick').addEventListener('change', e => {
+  const cb = e.target; if (cb.type !== 'checkbox') return;
+  S.koPick = S.koPick.filter(id => id !== cb.value); if (cb.checked) S.koPick.push(cb.value);
+  save(); paintKoPickHint();
+});
+$('#koModeSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || busy) return; S.koMode = b.dataset.mode; save(); renderKoTab(); });
+$('#koThird').onchange = e => { S.koThird = e.target.checked; save(); renderBracket(); };
+const confirmKoReplace = async () => !S.ko || ask('Tạo lại nhánh đấu sẽ xoá kết quả vòng loại trực tiếp hiện tại. Tiếp tục?');
+
+$('#btnKoAuto').onclick = async () => {
+  if (busy) return;
+  if (!S.groups.length) return toast('Chưa có vòng bảng');
+  const tiers = qualifiers(), all = tiers.flat();
+  if (all.length < 2) return toast('Cần ít nhất 2 đội đi tiếp');
+  const left = S.matches.filter(m => !isPlayed(m)).length;
+  if (left && !(await ask(`Còn ${left} trận vòng bảng chưa có kết quả. Vẫn tạo nhánh đấu theo thứ hạng hiện tại?`))) return;
+  if (!(await confirmKoReplace())) return;
+  const groupOf = {}, tierOf = {};
+  all.forEach(q => { groupOf[q.id] = q.g; tierOf[q.id] = q.r; });
+  newKO(optimizeSlots(placeSeeds(all.map(q => q.id)), groupOf, tierOf));
+  save(); renderBracket(); toast('Đã tạo nhánh đấu');
+};
+$('#btnKoDraw').onclick = async () => {
+  if (busy) return;
+  if (S.koPick.length !== S.koN) return toast(`Cần chọn đúng ${S.koN} đội (đang chọn ${S.koPick.length})`);
+  if (!(await confirmKoReplace())) return;
+  newKO(placeSeeds(shuffle(S.koPick)));
+  save(); renderBracket();
+  if (!S.anim) return toast('Đã bốc thăm xong');
+  busy = true;
+  const pool = S.koPick.map(tname);
+  const els = [];
+  for (let m = 0; m < S.ko.size / 2; m++) ['a', 'b'].forEach(s => { const el = $(`#nm-0-${m}-${s}`); if (el && !el.classList.contains('tbd')) { els.push([el, el.textContent]); el.textContent = '?'; } });
+  $('#bracket').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  for (const [el, final] of els) await rollText(el, pool, final, 8, 50);
+  busy = false; toast('Đã bốc thăm xong');
+};
+
+function slotSelect(m, s) {
+  const idx = 2 * m + (s === 'b' ? 1 : 0), cur = S.ko.slots[idx];
+  return `<select class="slot" data-idx="${idx}"><option value="">BYE</option>` +
+    S.teams.map(t => `<option value="${t.id}" ${t.id === cur ? 'selected' : ''}>${esc(t.name)}</option>`).join('') + '</select>';
+}
+function matchCard(r, m) {
+  const key = `${r}-${m}`, edit = r === 0 && koEdit;
+  const side = s => `<div class="side"><span class="nm ${edit ? 'hidden' : ''}" id="nm-${key}-${s}"></span>${edit ? slotSelect(m, s) : ''}` +
+    `<input class="sc" type="number" inputmode="numeric" min="0" data-key="${key}" data-s="${s}" id="sc-${key}-${s}"></div>`;
+  return `<div class="mc" id="mc-${key}">${side('a')}${side('b')}</div>`;
+}
+function renderBracket() {
+  const box = $('#bracket');
+  if (!S.ko) { box.innerHTML = '<div class="empty">Chưa có nhánh đấu.</div>'; $('#champ').innerHTML = ''; return; }
+  const K = computeKO();
+  box.innerHTML = `<label class="check"><input type="checkbox" id="koEdit" ${koEdit ? 'checked' : ''}> Chỉnh sửa tay các cặp vòng đầu</label>` +
+    '<div class="bracket">' + K.rounds.map((rd, r) => `<div class="col"><div class="col-title">${roundName(rd.length)}</div><div class="col-body">` +
+      rd.map((_, m) => matchCard(r, m)).join('') + '</div></div>').join('') + '</div>' +
+    (K.third ? `<div class="third"><div class="col-title">Tranh hạng 3</div>${matchCard('t', 0)}</div>` : '');
+  refreshBracket();
+}
+function refreshBracket() {
+  const K = computeKO();
+  const all = K.rounds.flat(); if (K.third) all.push(K.third);
+  all.forEach(mt => {
+    ['a', 'b'].forEach(s => {
+      const id = mt[s], nm = $(`#nm-${mt.key}-${s}`); if (!nm) return;
+      nm.textContent = id ? tname(id) : (mt.r === 0 ? 'BYE (miễn đấu)' : 'Chờ kết quả');
+      nm.classList.toggle('tbd', !id);
+      const side = nm.parentElement;
+      side.classList.toggle('win', !!mt.winner && mt.winner === id);
+      side.classList.toggle('lose', !!mt.winner && !!id && mt.winner !== id);
+      const inp = $(`#sc-${mt.key}-${s}`);
+      inp.disabled = !(mt.a && mt.b);
+      inp.classList.toggle('hidden', !!mt.bye);
+      if (document.activeElement !== inp) inp.value = mt['s' + s] ?? '';
+    });
+    $('#mc-' + mt.key).classList.toggle('done', !!mt.winner && !mt.bye);
+  });
+  $('#champ').innerHTML = K.champion ? `<div class="champ">🏆 VÔ ĐỊCH<div class="big">${esc(tname(K.champion))}</div>` +
+    `<div style="font-weight:500;margin-top:6px">🥈 ${esc(tname(K.runnerUp))}${K.thirdPlace ? ` · 🥉 ${esc(tname(K.thirdPlace))}` : ''}</div></div>` : '';
+}
+$('#bracket').addEventListener('input', e => {
+  const inp = e.target.closest('.sc'); if (!inp) return;
+  const sc = S.ko.scores[inp.dataset.key] || (S.ko.scores[inp.dataset.key] = { a: '', b: '' });
+  sc[inp.dataset.s] = inp.value;
+  if (sc.a === '' && sc.b === '') delete S.ko.scores[inp.dataset.key];
+  save(); refreshBracket();
+});
+$('#bracket').addEventListener('change', e => {
+  if (e.target.id === 'koEdit') { koEdit = e.target.checked; renderBracket(); return; }
+  const sel = e.target.closest('select.slot'); if (!sel) return;
+  const idx = +sel.dataset.idx, val = sel.value || null;
+  const other = S.ko.slots.indexOf(val);
+  if (val && other !== -1 && other !== idx) S.ko.slots[other] = S.ko.slots[idx]; // swap if team already placed
+  S.ko.slots[idx] = val;
+  // clear results downstream of changed slots
+  const R = Math.log2(S.ko.size);
+  [idx, other].filter(i => i >= 0).forEach(i => { for (let r = 0; r < R; r++) delete S.ko.scores[`${r}-${i >> (r + 1)}`]; });
+  delete S.ko.scores['t-0'];
+  save(); renderBracket();
+});
+
+/* ---------- TAB 5: spin ---------- */
+let wheelDeg = 0;
+function pendingMatches() {
+  const list = [];
+  S.matches.filter(m => !isPlayed(m)).forEach(m => list.push({ label: `Bảng ${GL(m.g)} · L${m.r + 1}: ${tname(m.a)} vs ${tname(m.b)}`, a: m.a, b: m.b }));
+  if (S.ko) {
+    const K = computeKO(), all = K.rounds.flat(); if (K.third) all.push(K.third);
+    all.filter(mt => mt.a && mt.b && !mt.winner).forEach(mt => list.push({ label: `${mt.r === 't' ? 'Tranh hạng 3' : roundName(K.rounds[mt.r].length)}: ${tname(mt.a)} vs ${tname(mt.b)}`, a: mt.a, b: mt.b }));
+  }
+  return list;
+}
+function renderSpin() {
+  const list = pendingMatches();
+  $('#spinMatch').innerHTML = '<option value="">— Nhập tên tay —</option>' + list.map(m => `<option value="${m.a}|${m.b}">${esc(m.label)}</option>`).join('');
+  paintWheel();
+}
+function paintWheel() {
+  $('#lblA').textContent = $('#spinA').value.trim() || 'Đội 1';
+  $('#lblB').textContent = $('#spinB').value.trim() || 'Đội 2';
+}
+$('#spinMatch').onchange = e => {
+  const v = e.target.value; if (!v) return;
+  const [a, b] = v.split('|'); $('#spinA').value = tname(a); $('#spinB').value = tname(b);
+  $('#spinResult').innerHTML = ''; paintWheel();
+};
+$('#spinA').oninput = $('#spinB').oninput = () => { $('#spinResult').innerHTML = ''; paintWheel(); };
+$('#btnSpin').onclick = async () => {
+  if (busy) return;
+  const A = $('#spinA').value.trim() || 'Đội 1', B = $('#spinB').value.trim() || 'Đội 2';
+  busy = true; $('#btnSpin').disabled = true; $('#spinResult').innerHTML = '';
+  const winA = rand() < 0.5;
+  // wheel angle (clockwise from top) that ends under the pointer: A half = 0..180, B half = 180..360
+  const target = (winA ? 0 : 180) + 20 + rand() * 140;
+  const dur = S.anim ? 4500 : 600;
+  wheelDeg = wheelDeg - (wheelDeg % 360) + 360 * (S.anim ? 6 : 2) + (360 - target) % 360;
+  const w = $('#wheel');
+  w.style.transition = `transform ${dur}ms cubic-bezier(.17,.67,.12,1)`;
+  w.style.transform = `rotate(${wheelDeg}deg)`;
+  await sleep(dur + 100);
+  $('#spinResult').innerHTML = `🎉 <span class="who pop">${esc(winA ? A : B)}</span>được quyền ưu tiên chọn sân / bóng`;
+  busy = false; $('#btnSpin').disabled = false;
+};
+
+/* ---------- menu: settings, export/import, share ---------- */
+function paintTitle() { $('#appTitle').textContent = '🏓 ' + S.title; document.title = S.title; }
+$('#btnMenu').onclick = () => { $('#titleInput').value = S.title; $('#animToggle').checked = S.anim; $('#menu').classList.remove('hidden'); };
+$('#btnCloseMenu').onclick = () => $('#menu').classList.add('hidden');
+$('#menu').onclick = e => { if (e.target.id === 'menu') $('#menu').classList.add('hidden'); };
+$('#titleInput').oninput = e => { S.title = e.target.value.trim() || 'Giải Pickleball Minigame'; save(); paintTitle(); };
+$('#animToggle').onchange = e => { S.anim = e.target.checked; save(); };
+$('#btnExport').onclick = () => {
+  const blob = new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `${S.title.replace(/[^\p{L}\p{N}]+/gu, '_')}_${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$('#btnImport').onclick = () => $('#fileImport').click();
+$('#fileImport').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data.teams)) throw new Error('bad');
+    S = Object.assign(fresh(), data); save(); paintTitle(); showTab(S.tab); $('#menu').classList.add('hidden'); toast('Đã mở dữ liệu');
+  } catch (err) { toast('File không hợp lệ'); }
+  e.target.value = '';
+};
+$('#btnReset').onclick = async () => {
+  if (!await ask('Xoá toàn bộ dữ liệu giải đấu hiện tại?')) return;
+  S = fresh(); save(); paintTitle(); $('#menu').classList.add('hidden'); showTab('teams');
+};
+function summaryText() {
+  const L = [`🏓 ${S.title}`];
+  if (S.groups.length) S.groups.forEach((_, gi) => {
+    L.push('', `— BẢNG ${GL(gi)} —`);
+    standings(gi).forEach((r, i) => L.push(`${i + 1}. ${tname(r.id)}: ${r.w}T-${r.l}B, HS ${r.diff > 0 ? '+' : ''}${r.diff}`));
+  });
+  else if (S.teams.length) { L.push('', '— CÁC ĐỘI —'); S.teams.forEach((t, i) => L.push(`${i + 1}. ${t.name}`)); }
+  if (S.ko) {
+    const K = computeKO();
+    K.rounds.forEach(rd => {
+      L.push('', `— ${roundName(rd.length).toUpperCase()} —`);
+      rd.forEach(mt => { if (mt.bye) return; L.push(`${mt.a ? tname(mt.a) : '?'} ${mt.sa !== '' ? mt.sa : ''} - ${mt.sb !== '' ? mt.sb : ''} ${mt.b ? tname(mt.b) : '?'}`); });
+    });
+    if (K.third && K.third.a) L.push('', '— TRANH HẠNG 3 —', `${tname(K.third.a)} ${K.third.sa} - ${K.third.sb} ${K.third.b ? tname(K.third.b) : '?'}`);
+    if (K.champion) L.push('', `🏆 Vô địch: ${tname(K.champion)}`, `🥈 Á quân: ${tname(K.runnerUp)}`, ...(K.thirdPlace ? [`🥉 Hạng 3: ${tname(K.thirdPlace)}`] : []));
+  }
+  return L.join('\n');
+}
+$('#btnCopy').onclick = async () => {
+  const txt = summaryText();
+  try { await navigator.clipboard.writeText(txt); toast('Đã sao chép kết quả'); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Đã sao chép kết quả'); }
+};
+
+/* ---------- init ---------- */
+paintTitle();
+showTab(S.tab || 'teams');
+</script>
+</body>
+</html>
