@@ -92,6 +92,7 @@ td.tn{text-align:left;font-weight:600}
 td.pts{font-weight:700;font-size:15px}
 tr.q td{background:var(--soft)}
 tr.q td:first-child{box-shadow:inset 3px 0 0 var(--pri)}
+.mini{font-size:12px;color:var(--mut);font-weight:600}
 .legend{font-size:12px;color:var(--mut);margin-top:6px}
 .rd{font-size:12px;color:var(--mut);font-weight:600;margin:16px 0 2px}
 .match{display:grid;grid-template-columns:minmax(0,1fr) 50px 8px 50px minmax(0,1fr);align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #f0f2f6;font-size:14px}
@@ -222,11 +223,12 @@ code{background:#eef2f7;padding:1px 5px;border-radius:5px;font-size:13px}
   <section id="tab-stage" class="tab hidden">
     <div class="card">
       <div class="row field">
-        <span>Số đội đi tiếp mỗi bảng</span>
-        <div class="stepper" data-key="advance"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
+        <span>Số đội vào vòng loại trực tiếp</span>
+        <div class="stepper" data-key="koTotal"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div>
       </div>
-      <p class="hint">Thắng được <b>2 điểm</b>, thua <b>0 điểm</b>. Xếp hạng theo: <b>điểm</b> → <b>hiệu số</b> → <b>đối đầu</b> → tổng điểm ghi được. Dòng tô xanh là đội đi tiếp.</p>
+      <p class="hint">Thắng được <b>2 điểm</b>, thua <b>0 điểm</b>. Xếp hạng theo: <b>điểm</b> → <b>hiệu số</b> → <b>đối đầu</b> → tổng điểm ghi được. Dòng tô xanh là đội đi tiếp. Nếu số suất không chia đều cho các bảng, lấy thêm các đội xếp hạng kế tiếp có thành tích tốt nhất (<b>điểm</b> → <b>hiệu số</b> → <b>bốc thăm</b>).</p>
     </div>
+    <div id="cmpView"></div>
     <div id="stageView"></div>
   </section>
 
@@ -239,7 +241,8 @@ code{background:#eef2f7;padding:1px 5px;border-radius:5px;font-size:13px}
         <button data-mode="draw">Bốc thăm ngẫu nhiên</button>
       </div>
       <div id="koAuto">
-        <p class="hint">Lấy các đội đi tiếp của mỗi bảng (chỉnh số lượng ở tab Vòng bảng). Nhất bảng được xếp gặp đội xếp dưới của bảng khác, hạn chế tối đa 2 đội cùng bảng gặp nhau sớm. Nếu số đội không phải 2, 4, 8, 16… các đội hạt giống cao được miễn đấu vòng đầu.</p>
+        <div class="row field"><span>Số đội vào vòng trong</span><div class="stepper" data-key="koTotal"><button data-d="-1">−</button><span></span><button data-d="1">+</button></div></div>
+        <p class="hint">Lấy lần lượt các đội nhất, nhì… của các bảng; nếu không chia đều, lấy thêm các đội xếp hạng kế tiếp có thành tích tốt nhất (điểm → hiệu số → bốc thăm). Nhất bảng được xếp gặp đội xếp dưới của bảng khác, hạn chế tối đa 2 đội cùng bảng gặp nhau sớm. Nếu số đội không phải 2, 4, 8, 16… các đội hạt giống cao được miễn đấu vòng đầu.</p>
         <div id="koAutoPreview"></div>
         <button class="btn primary big" id="btnKoAuto"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h6v14H3"/><path d="M9 12h12"/></svg>Tạo nhánh đấu</button>
       </div>
@@ -325,9 +328,13 @@ function toast(msg, ms = 2200) { const t = $('#toast'); t.textContent = msg; t.c
 const STORE = 'pickleball-minigame-v1';
 function fresh() {
   return { title: 'Giải Pickleball Minigame', anim: true, tab: 'teams', players: [], teams: [], leftover: null,
-    groupCount: 2, groups: [], matches: [], advance: 2, koMode: 'auto', koN: 4, koPick: [], koThird: false, ko: null, nextId: 1 };
+    groupCount: 2, groups: [], matches: [], koTotal: 4, lots: {}, koMode: 'auto', koN: 4, koPick: [], koThird: false, ko: null, nextId: 1 };
 }
-function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); return s ? Object.assign(fresh(), s) : null; } catch (e) { return null; } }
+function migrate(s) {
+  if (s.koTotal == null && Array.isArray(s.groups) && s.groups.length) s.koTotal = (s.advance || 2) * s.groups.length;
+  return Object.assign(fresh(), s);
+}
+function load() { try { const s = JSON.parse(localStorage.getItem(STORE)); return s ? migrate(s) : null; } catch (e) { return null; } }
 function save() { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} }
 let S = load() || fresh();
 let busy = false;
@@ -356,7 +363,7 @@ $('#tabs').addEventListener('click', e => { const b = e.target.closest('button')
 /* ---------- steppers ---------- */
 const stepLimits = {
   groupCount: () => [1, Math.max(1, Math.floor(S.teams.length / 2))],
-  advance: () => [1, Math.max(1, Math.min(...(S.groups.length ? S.groups.map(g => g.length) : [8])))],
+  koTotal: () => [2, Math.max(2, S.groups.length ? S.groups.flat().length : S.teams.length)],
   koN: () => [2, Math.max(2, S.teams.length)],
 };
 function clampStep(key) { const [lo, hi] = stepLimits[key](); S[key] = Math.min(hi, Math.max(lo, S[key])); }
@@ -366,7 +373,7 @@ document.addEventListener('click', e => {
   const key = b.closest('.stepper').dataset.key;
   S[key] += +b.dataset.d; clampStep(key); save(); paintSteppers();
   if (key === 'groupCount') paintGroupPreview();
-  if (key === 'advance') { renderStage(); }
+  if (key === 'koTotal') { if (S.tab === 'stage') refreshStandings(); else renderKoAutoPreview(); }
   if (key === 'koN') { S.koPick = rankedTeams().slice(0, S.koN); renderKoPick(); }
 });
 
@@ -510,7 +517,7 @@ $('#btnDrawGroups').onclick = async () => {
   const G = S.groupCount, order = shuffle(S.teams.map(t => t.id));
   S.groups = Array.from({ length: G }, () => []);
   order.forEach((id, i) => S.groups[i % G].push(id));
-  buildMatches(); clampStep('advance'); save();
+  S.lots = {}; buildMatches(); clampStep('koTotal'); save();
   busy = true;
   const view = $('#groupsView');
   view.innerHTML = S.groups.map((g, gi) => `<div class="card gcard"><div class="ghead">Bảng ${GL(gi)}<span class="badge">${g.length} đội</span></div><ol id="gl${gi}"></ol></div>`).join('');
@@ -550,10 +557,10 @@ function standings(gi) {
   }
   return out;
 }
-function standingsHtml(gi) {
+function standingsHtml(gi, qset) {
   const st = standings(gi);
   return `<table><thead><tr><th>#</th><th style="text-align:left">Đội</th><th>Trận</th><th>T</th><th>B</th><th>HS</th><th>Điểm</th></tr></thead><tbody>` +
-    st.map((r, i) => `<tr class="${i < S.advance ? 'q' : ''}"><td>${i + 1}</td><td class="tn">${esc(tname(r.id))}</td><td>${r.p}</td><td>${r.w}</td><td>${r.l}</td><td>${r.diff > 0 ? '+' : ''}${r.diff}</td><td class="pts">${r.pts}</td></tr>`).join('') +
+    st.map((r, i) => `<tr class="${qset.has(r.id) ? 'q' : ''}"><td>${i + 1}</td><td class="tn">${esc(tname(r.id))}</td><td>${r.p}</td><td>${r.w}</td><td>${r.l}</td><td>${r.diff > 0 ? '+' : ''}${r.diff}</td><td class="pts">${r.pts}</td></tr>`).join('') +
     '</tbody></table><div class="legend">T: thắng · B: thua · HS: hiệu số</div>';
 }
 function renderStage() {
@@ -570,7 +577,7 @@ function renderStage() {
         `<input class="sc" type="number" inputmode="numeric" min="0" data-m="${m.id}" data-s="b" value="${esc(m.sb)}">` +
         `<span class="tb">${esc(tname(m.b))}</span></div>`).join('')).join('') + '</div></div>';
   }).join('');
-  S.groups.forEach((_, gi) => refreshGroup(gi));
+  refreshStandings();
   S.matches.forEach(paintMatchRow);
 }
 function paintMatchRow(m) {
@@ -580,16 +587,43 @@ function paintMatchRow(m) {
   $('.ta', row).classList.toggle('w', done && +m.sa > +m.sb);
   $('.tb', row).classList.toggle('w', done && +m.sb > +m.sa);
 }
-function refreshGroup(gi) {
-  $('#st' + gi).innerHTML = standingsHtml(gi);
-  const ms = S.matches.filter(m => m.g === gi);
-  $('#prog' + gi).textContent = `${ms.filter(isPlayed).length}/${ms.length} trận`;
+function refreshStandings() {
+  const Q = qualifiers(), qset = new Set(Q.list.map(q => q.id));
+  S.groups.forEach((_, gi) => {
+    $('#st' + gi).innerHTML = standingsHtml(gi, qset);
+    const ms = S.matches.filter(m => m.g === gi);
+    $('#prog' + gi).textContent = `${ms.filter(isPlayed).length}/${ms.length} trận`;
+  });
+  $('#cmpView').innerHTML = cmpHtml(Q);
 }
+/** Comparison table of the partially-qualifying rank tier (e.g. best 3rd-placed teams). */
+function cmpHtml(Q) {
+  const P = Q.partial; if (!P) return '';
+  const sizes = new Set(S.groups.map(g => g.length));
+  return `<div class="card"><h2>So sánh các đội xếp thứ ${P.r + 1}</h2>` +
+    `<p class="hint">Cần thêm <b>${P.need}</b> trong ${P.tier.length} đội xếp thứ ${P.r + 1} các bảng. Ưu tiên: điểm → hiệu số → bốc thăm.</p>` +
+    '<table><thead><tr><th>#</th><th style="text-align:left">Đội</th><th>Bảng</th><th>HS</th><th>Điểm</th></tr></thead><tbody>' +
+    P.tier.map((t, i) => `<tr class="${i < P.need ? 'q' : ''}"><td>${i + 1}</td><td class="tn">${esc(tname(t.id))}${P.drawn && P.drawn.includes(t) ? ' <span class="mini">(bốc thăm)</span>' : ''}</td><td>${GL(t.g)}</td><td>${t.diff > 0 ? '+' : ''}${t.diff}</td><td class="pts">${t.pts}</td></tr>`).join('') +
+    '</tbody></table>' + drawnNote(P) +
+    (sizes.size > 1 ? '<div class="legend">Lưu ý: các bảng có số đội khác nhau nên số trận khác nhau.</div>' : '') + '</div>';
+}
+function drawnNote(P) {
+  if (!P || !P.drawn) return '';
+  return `<div class="warn">${P.drawn.map(t => esc(tname(t.id))).join(', ')} bằng điểm và hiệu số. Thứ tự giữa các đội này được quyết định bằng bốc thăm.<div style="margin-top:8px"><button class="btn" data-redraw style="min-height:36px">Bốc thăm lại</button></div></div>`;
+}
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-redraw]') || busy) return;
+  const P = qualifiers().partial; if (!P || !P.drawn) return;
+  P.drawn.forEach(t => S.lots[t.id] = rand()); save();
+  if (S.tab === 'stage') refreshStandings(); else renderKoAutoPreview();
+  const Q2 = qualifiers().list.filter(q => q.r === P.r).map(q => tname(q.id));
+  toast('Kết quả bốc thăm: ' + Q2.join(', '));
+});
 $('#stageView').addEventListener('input', e => {
   const inp = e.target.closest('.sc'); if (!inp) return;
   const m = S.matches.find(x => x.id === inp.dataset.m); if (!m) return;
   m['s' + inp.dataset.s] = inp.value; save();
-  paintMatchRow(m); refreshGroup(m.g);
+  paintMatchRow(m); refreshStandings();
 });
 
 /* ---------- TAB 4: knockout ---------- */
@@ -631,10 +665,29 @@ function optimizeSlots(slots, groupOf, tierOf) {
   }
   return slots;
 }
+/** Stable random number per team, used as the final "draw" tie-breaker. */
+function lot(id) { if (!S.lots) S.lots = {}; if (S.lots[id] == null) { S.lots[id] = rand(); save(); } return S.lots[id]; }
+const cmpPerf = (a, b) => b.pts - a.pts || b.diff - a.diff || lot(a.id) - lot(b.id);
+/**
+ * Knockout qualifiers: whole rank tiers (all group winners, all runners-up, ...) while they fit,
+ * then the best teams of the next tier by points > goal difference > draw.
+ * Returns { list: [{id,g,r,...}] in seed order, partial: info about the partially-taken tier or null }.
+ */
 function qualifiers() {
-  const tiers = [];
-  for (let r = 0; r < S.advance; r++) tiers.push(S.groups.map((_, gi) => { const st = standings(gi)[r]; return st ? { id: st.id, g: gi, r } : null; }).filter(Boolean));
-  return tiers;
+  const T = S.koTotal, st = S.groups.map((_, gi) => standings(gi));
+  const list = []; let partial = null;
+  for (let r = 0; list.length < T; r++) {
+    const tier = st.map((s, gi) => s[r] ? { ...s[r], g: gi, r } : null).filter(Boolean);
+    if (!tier.length) break;
+    tier.sort(cmpPerf);
+    const need = T - list.length;
+    if (tier.length <= need) { list.push(...tier); continue; }
+    const cut = tier[need - 1], nxt = tier[need];
+    const drawn = cut.pts === nxt.pts && cut.diff === nxt.diff ? tier.filter(t => t.pts === cut.pts && t.diff === cut.diff) : null;
+    partial = { r, tier, need, drawn };
+    list.push(...tier.slice(0, need));
+  }
+  return { list, partial };
 }
 /** All teams ordered by group rank, then wins, diff, points. */
 function rankedTeams() {
@@ -685,9 +738,11 @@ function renderKoAutoPreview() {
   const box = $('#koAutoPreview');
   if (!S.groups.length) { box.innerHTML = '<div class="warn">Chưa có vòng bảng. Hãy dùng chế độ “Bốc thăm ngẫu nhiên” hoặc chia bảng trước.</div>'; return; }
   const left = S.matches.filter(m => !isPlayed(m)).length;
-  const tiers = qualifiers();
+  paintSteppers();
+  const Q = qualifiers(), P = Q.partial;
   box.innerHTML = (left ? `<div class="warn">Còn ${left} trận vòng bảng chưa nhập kết quả – thứ hạng hiện tại là tạm thời.</div>` : '') +
-    `<p class="hint">Đội đi tiếp (${tiers.flat().length}): ` + tiers.flat().map(q => `<b>${GL(q.g)}${q.r + 1}</b> ${esc(tname(q.id))}`).join(' · ') + '</p>';
+    `<p class="hint">Đội đi tiếp (${Q.list.length}): ` + Q.list.map(q => `<b>${GL(q.g)}${q.r + 1}</b> ${esc(tname(q.id))}`).join(' · ') + '</p>' +
+    (P ? `<p class="hint">Gồm ${P.need} đội xếp thứ ${P.r + 1} tốt nhất trong ${P.tier.length} bảng (xem bảng so sánh ở tab Vòng bảng).</p>` : '') + drawnNote(P);
 }
 function renderKoPick() {
   if (!S.koPick.length) S.koPick = rankedTeams().slice(0, S.koN);
@@ -713,7 +768,7 @@ const confirmKoReplace = async () => !S.ko || ask('Tạo lại nhánh đấu s�
 $('#btnKoAuto').onclick = async () => {
   if (busy) return;
   if (!S.groups.length) return toast('Chưa có vòng bảng');
-  const tiers = qualifiers(), all = tiers.flat();
+  const all = qualifiers().list;
   if (all.length < 2) return toast('Cần ít nhất 2 đội đi tiếp');
   const left = S.matches.filter(m => !isPlayed(m)).length;
   if (left && !(await ask(`Còn ${left} trận vòng bảng chưa có kết quả. Vẫn tạo nhánh đấu theo thứ hạng hiện tại?`))) return;
@@ -865,7 +920,7 @@ $('#fileImport').onchange = async e => {
   try {
     const data = JSON.parse(await f.text());
     if (!Array.isArray(data.teams)) throw new Error('bad');
-    S = Object.assign(fresh(), data); save(); paintTitle(); showTab(S.tab); $('#menu').classList.add('hidden'); toast('Đã mở dữ liệu');
+    S = migrate(data); save(); paintTitle(); showTab(S.tab); $('#menu').classList.add('hidden'); toast('Đã mở dữ liệu');
   } catch (err) { toast('File không hợp lệ'); }
   e.target.value = '';
 };

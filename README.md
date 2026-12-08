@@ -12,7 +12,7 @@
 
 1. **Ghép cặp** – nhập danh sách người chơi (mỗi dòng một người), chạm vào tên để đánh dấu người *cố định*. Bấm **Ghép cặp ngẫu nhiên**: mỗi người cố định được ghép với một người ngẫu nhiên trong số còn lại. Ví dụ 16 người, cố định 8 → 8 cặp. Nếu các cặp đã có sẵn, dùng ô **Nhập đội có sẵn**. Có thể sửa tên đội sau khi ghép.
 2. **Chia bảng** – chọn số bảng (ví dụ 8 đội, 2 bảng → mỗi bảng 4 đội) rồi bấm **Bốc thăm**. Lịch thi đấu vòng tròn được tạo tự động.
-3. **Vòng bảng** – nhập tỉ số từng trận, bảng xếp hạng cập nhật ngay. Thắng được 2 điểm, thua 0 điểm. Thứ tự xếp hạng: điểm → hiệu số → đối đầu → tổng điểm ghi được. Chọn số đội đi tiếp mỗi bảng.
+3. **Vòng bảng** – nhập tỉ số từng trận, bảng xếp hạng cập nhật ngay. Thắng được 2 điểm, thua 0 điểm. Thứ tự xếp hạng: điểm → hiệu số → đối đầu → tổng điểm ghi được. Chọn tổng số đội vào vòng loại trực tiếp: app lấy lần lượt các đội nhất, nhì… của các bảng; nếu không chia đều thì lấy thêm các đội xếp hạng kế tiếp có thành tích tốt nhất (điểm → hiệu số → bốc thăm). Ví dụ 7 bảng lấy 16 đội = 7 đội nhất + 7 đội nhì + 2 đội hạng ba tốt nhất; 3 bảng lấy 4 đội = 3 đội nhất + 1 đội nhì tốt nhất.
 4. **Loại trực tiếp** – hai cách:
    - *Sinh lịch từ vòng bảng*: tự xếp nhất bảng gặp nhì bảng khác (A1–B2, B1–A2…), hạn chế 2 đội cùng bảng gặp nhau sớm.
    - *Bốc thăm ngẫu nhiên*: chọn số đội, tick các đội tham gia, rồi bốc thăm cặp đấu.
