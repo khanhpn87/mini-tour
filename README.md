@@ -10,14 +10,14 @@
 
 ## Các bước tổ chức giải
 
-1. **Ghép cặp** – nhập danh sách người chơi (mỗi dòng một người), bấm ⭐ để đánh dấu người *cố định*. Bấm **Ghép cặp ngẫu nhiên**: mỗi người cố định được ghép với một người ngẫu nhiên trong số còn lại. Ví dụ 16 người, cố định 8 → 8 cặp. Nếu các cặp đã có sẵn, dùng ô **Nhập đội có sẵn**. Có thể sửa tên đội sau khi ghép.
+1. **Ghép cặp** – nhập danh sách người chơi (mỗi dòng một người), chạm vào tên để đánh dấu người *cố định*. Bấm **Ghép cặp ngẫu nhiên**: mỗi người cố định được ghép với một người ngẫu nhiên trong số còn lại. Ví dụ 16 người, cố định 8 → 8 cặp. Nếu các cặp đã có sẵn, dùng ô **Nhập đội có sẵn**. Có thể sửa tên đội sau khi ghép.
 2. **Chia bảng** – chọn số bảng (ví dụ 8 đội, 2 bảng → mỗi bảng 4 đội) rồi bấm **Bốc thăm**. Lịch thi đấu vòng tròn được tạo tự động.
 3. **Vòng bảng** – nhập tỉ số từng trận, bảng xếp hạng cập nhật ngay. Thắng được 2 điểm, thua 0 điểm. Thứ tự xếp hạng: điểm → hiệu số → đối đầu → tổng điểm ghi được. Chọn số đội đi tiếp mỗi bảng.
 4. **Loại trực tiếp** – hai cách:
    - *Sinh lịch từ vòng bảng*: tự xếp nhất bảng gặp nhì bảng khác (A1–B2, B1–A2…), hạn chế 2 đội cùng bảng gặp nhau sớm.
    - *Bốc thăm ngẫu nhiên*: chọn số đội, tick các đội tham gia, rồi bốc thăm cặp đấu.
    - Nếu số đội không phải 2, 4, 8, 16… sẽ có đội được miễn đấu vòng đầu. Có thể bật trận tranh hạng 3 và chỉnh tay các cặp vòng đầu.
-5. **Quay ưu tiên** – chọn trận (hoặc gõ tên 2 đội), bấm **QUAY** để chọn ra đội được ưu tiên chọn sân / bóng.
+5. **Quay ưu tiên** – chọn trận (hoặc gõ tên 2 đội), bấm **Quay** để chọn ra đội được ưu tiên chọn sân / bóng.
 
 ## Menu ☰
 
